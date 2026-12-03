@@ -99,39 +99,177 @@ the effectiveness of review flags on labeled synthetic forms.
 
 \chapter{Method}
 \section{System Overview}
-The Python prototype defines expected intake fields, extracts structured
-values, and applies validation rules. A command-line report shows normalized
-values and flags fields that need review.
-\todowrite{Insert the actual architecture diagram and explain how data moves between components.}
+Document Extractor is a Python command-line prototype for transcribing
+personal-injury intake forms into structured data. It first obtains one
+structured response per document. A separate validator then checks the
+values and produces a report for human review. This separation makes it
+possible to evaluate transcription and review behavior independently. For
+example, a telephone number can be transcribed correctly and still be
+incomplete under the validation rules.
 
-\section{Document Inputs and Data Schemas}
-\todowrite{Specify accepted input types, schema fields, normalization rules, and representative examples. Distinguish implemented from planned schemas.}
+The program has two entry points. The \texttt{run.py} command prints the
+report for a single form, including rule messages and any extraction notes.
+The \texttt{benchmark.py} command processes the labeled sample set and
+produces a JSON report. Both commands use the same extractor and
+validator. Each also supports fixture replay, which uses a hand-written
+response so that the validator and reporting code can be checked without
+model calls.
 
-\section{Extraction and Validation Pipeline}
-\todowrite{Describe the actual extraction steps, model/API configuration, validation rules, uncertainty handling, and error cases.}
+\section{Document Inputs and Data Schema}
+The image ingestion path accepts PNG and JPEG inputs. PDF input is rendered
+to PNG, with up to four pages sent to the model. The live evaluation in
+this study used single-page PNG files.
+
+The intake schema defines 13 fields: client name, date of birth, phone,
+email, street address, city, state, ZIP code, case type, incident date,
+insurance carrier, policy number, and referral source. Each field in the
+extraction response contains a value, a confidence score between zero and
+one, and an optional note. A blank or absent value is represented by JSON
+\texttt{null}. Confidence is reported by the model and is used as a
+review signal. It has not been calibrated as a probability of correctness.
+
+\section{Extraction and Prompt Revision}
+For live extraction, the program sends the document image and a list of
+requested fields to Claude. It parses the response as JSON and uses
+Pydantic to verify that the response includes the required structure.
+A response that fails extraction or schema validation is recorded as a
+document failure by the benchmark. The report includes the number of
+expected and evaluated fields so a failed document cannot disappear from
+the evaluation coverage.
+
+The original prompt asked for transcription as written and listed the
+allowed values for the case-type field. The first run returned a generic
+category for a source label outside that list and silently corrected an
+email domain. The revised prompt removed the category list from extraction
+and explicitly asked the model to preserve spelling, punctuation,
+capitalization, and apparent typos. It also directed the model to copy
+unfamiliar case-type labels as written. The validator retains its own
+category rules, so an unfamiliar label can be preserved for a reviewer
+and still trigger a flag.
 
 \section{Field Validation and Review}
-The validator checks required fields, formats, dates, and selected relationships
-between fields within a form. Low model-reported confidence and extraction
-notes can also trigger review.
-\todowrite{Document the validation rules and the examples used to test review flags.}
+The validator receives the extracted values, notes, and confidence scores.
+It checks required values, formats such as phone numbers and email
+addresses, and date relationships within a form. Some rules also produce
+normalized values for display, such as a consistent telephone format.
+The benchmark scores raw extracted values before those display
+normalizations are applied.
 
-\section{Reproducibility and Implementation Environment}
-\todowrite{Record exact software versions, commands, datasets, experiment parameters, and how to reproduce every measurement.}
+A field is flagged if validation assigns a warning or an error. A field
+that otherwise passes its rules can also receive a warning when its
+model-reported confidence is below \(0.85\) or when the extraction includes
+a note. These signals refer to the extracted response. The validator does
+not compare the response with the original image, so a changed value can
+pass a format check if the resulting text is syntactically valid. The
+benchmark uses a separate answer key to detect such changes.
+
+\section{Reproducing the Evaluation}
+The two live runs were recorded on November 20, 2026 and used the model ID
+\texttt{claude-sonnet-5-5}. The original prompt is available at commit
+\texttt{01b81b3} and the tested revision is represented by commit
+\texttt{74ef80d}. For each revision, install the project dependencies and
+set \texttt{ANTHROPIC\_API\_KEY} in the terminal environment. The live
+command, shown for a Bash terminal, explicitly selects the same model for
+both revisions.
+
+\begin{lstlisting}[language=bash]
+IDP_MODEL=claude-sonnet-5-5 python benchmark.py --live
+\end{lstlisting}
+
+The benchmark includes the model ID and validation date in the report.
+Recording the date matters because some date rules depend on the day the
+command runs. Repeating the command reproduces the procedure. A model
+response may vary across runs. The offline command below exercises the
+same scoring and review logic using the stored fixtures.
+
+\begin{lstlisting}[language=bash]
+python benchmark.py
+python -m pytest -q
+\end{lstlisting}
 
 \chapter{Results}
 \section{Evaluation Dataset}
-\todowrite{Describe the dataset, source/permission status, number of examples, ground-truth labels, and train/test separation (if applicable).}
+The sample set contains three synthetic intake forms. The clean form
+provides a straightforward transcription case, the second form includes
+an older incident date, and the third includes unusual or incomplete
+entries. The answer key in \texttt{samples/ground\_truth.json} contains
+13 labeled values for each form, for 39 field opportunities per run.
+A blank field is labeled \texttt{null}. Both prompt versions received
+the same images. The prompt was revised after inspecting the original
+run, and the revised prompt was evaluated on those same samples.
 
-\section{Evaluation Metrics}
-Planned measurements include field-level extraction accuracy, correct and
-incorrect review flags, missed review cases, and processing time. The evaluation
-will report live extraction measurements and validation checks on hand-written
-fixtures separately.
-\todowrite{Define field-match criteria, review labels, and the timing procedure before running the experiment.}
+\section{Field-Level Exact Match}
+The benchmark counts a match when the raw extracted value equals the
+corresponding answer-key value. String comparison is case-sensitive and
+includes punctuation. A blank counts as correct when the key and the
+extraction both contain \texttt{null}. The exact-match rate is the number
+of matches divided by the number of evaluated fields. A failed extraction
+reduces field coverage and is reported separately. Both live runs
+processed all three documents, so each rate uses all 39 fields.
 
-\section{Experimental Findings}
-\todowrite{Insert only measured tables/figures with reproducible source data. No experiments have been reported in this starter draft.}
+\begin{table}[htbp]
+\centering
+\caption{Exact matches for the original and revised prompts on the same synthetic forms.}
+\label{tab:exact-matches}
+\begin{tabular}{lrr}
+\toprule
+Form & Original prompt & Revised prompt \\
+\midrule
+Clean form & 13/13 & 13/13 \\
+Older incident date & 13/13 & 13/13 \\
+Messy form & 11/13 & 12/13 \\
+\midrule
+Total & 37/39 (94.9\%) & 38/39 (97.4\%) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both mismatches in the original run were on the messy form. The model
+returned \texttt{other} for the written case type \texttt{Dog bite}.
+It also changed the email domain from \texttt{outlok.com} to
+\texttt{outlook.com}. In the revised run the case type matched exactly
+and still received a review flag. The email domain was changed again
+and received no review flag. This outcome is consistent with the
+validator's use of a syntax check, which accepts the corrected address
+format without seeing the source image.
+
+\section{Review Flags Observed}
+The benchmark also reports the field names flagged by the validator.
+Table~\ref{tab:observed-flags} summarizes those observations. Both prompts
+flagged the older incident date and the messy form's case type. In the
+revised live run, referral source was flagged on both the clean form and
+the form with the older incident date. Both of those values matched the
+answer key. The saved benchmark reports list which fields were flagged,
+so these reports alone do not establish whether a format rule, an
+extraction note, or the confidence threshold triggered each flag.
+
+\begin{table}[htbp]
+\centering
+\caption{Number of fields flagged for review in the two live runs.}
+\label{tab:observed-flags}
+\begin{tabular}{lrr}
+\toprule
+Form & Original prompt & Revised prompt \\
+\midrule
+Clean form & 0 & 1 \\
+Older incident date & 1 & 2 \\
+Messy form & 5 & 5 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The counts describe observed review behavior. Review flags and correct
+transcriptions can occur together, and flag counts alone cannot establish
+false positives or missed review cases. Those measures require a separate
+set of labels specifying when a field should be reviewed.
+
+\section{Local Verification}
+The merged benchmark version passed 20 automated tests, covering the
+deterministic validator and benchmark scoring. Its offline run matched
+39 of 39 fixture values. These checks exercise the scoring and review
+code with fixed inputs. The live results in
+Table~\ref{tab:exact-matches} provide the evidence about model
+transcription on the three sample images.
 
 \chapter{Discussion}
 \section{Interpretation}

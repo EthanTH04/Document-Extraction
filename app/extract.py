@@ -16,7 +16,7 @@ from typing import Optional
 
 from .schema import IntakeForm, prompt_field_list
 
-MODEL = os.environ.get("IDP_MODEL", "claude-sonnet-4-5-20250929")
+MODEL = os.environ.get("IDP_MODEL", "claude-sonnet-5-5")
 MAX_PAGES = 4
 
 SYSTEM_PROMPT = """You read client intake forms for a personal injury law firm \

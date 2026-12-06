@@ -163,6 +163,16 @@ not compare the response with the original image, so a changed value can
 pass a format check if the resulting text is syntactically valid. The
 benchmark uses a separate answer key to detect such changes.
 
+To evaluate the flags, we inspected the three source images and assigned
+field-level review labels after the live runs. A field needed review
+when the source showed a value outside the prototype's intake rules
+or a visible gap or suspected error that a reviewer should confirm.
+This rubric includes a first name supplied only as an initial and an
+email domain with a suspected typo. Optional blank fields were left
+unflagged. Date labels use November 20, 2026, the date of the live
+evaluation. The labels were applied once to the source images and used
+for both prompt versions.
+
 \section{Reproducing the Evaluation}
 The two live runs were recorded on November 20, 2026 and used the model ID
 \texttt{claude-sonnet-5-5}. The original prompt is available at commit
@@ -258,10 +268,43 @@ Messy form & 5 & 5 \\
 \end{tabular}
 \end{table}
 
-The counts describe observed review behavior. Review flags and correct
-transcriptions can occur together, and flag counts alone cannot establish
-false positives or missed review cases. Those measures require a separate
-set of labels specifying when a field should be reviewed.
+\section{Comparison with Reference Review Labels}
+The clean form had no reference flags. The older incident form had one
+for the incident date, which fell outside the prototype's configured
+review window. The messy form had seven. The client name supplied only
+a first initial. The birth date indicated a minor, and the phone number
+lacked an area code. The email domain had a suspected typo, the state
+entry was outside the accepted codes, and the case type was outside the
+configured categories. The incident date was in the future at the time
+of evaluation.
+
+For each run, we compared the flagged fields with the eight reference
+flags. A hit is a flagged field that also has a reference flag. A miss
+is a reference flag the system did not raise. An extra flag is one the
+system raised on a field without a reference flag. Precision is the
+number of hits divided by the number of observed flags. Recall is the
+number of hits divided by the number of reference flags.
+
+\begin{table}[htbp]
+\centering
+\caption{Live review flags compared with eight reference flags across the three forms.}
+\label{tab:reference-flags}
+\begin{tabular}{lrrrrr}
+\toprule
+Prompt & Hits & Misses & Extra flags & Precision & Recall \\
+\midrule
+Original & 6 & 2 & 0 & 100\% & 75\% \\
+Revised & 6 & 2 & 2 & 75\% & 75\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Both live runs missed the same two fields on the messy form: the
+initial-only name and the email with the suspected domain typo. The
+revised run added two referral-source flags, one on the clean form
+and one on the older incident form. Neither referral source met the
+reference rubric for review. Table~\ref{tab:reference-flags} reflects
+agreement with this specific rubric on the three forms.
 
 \section{Local Verification}
 The merged benchmark version passed 20 automated tests, covering the
@@ -273,10 +316,55 @@ transcription on the three sample images.
 
 \chapter{Discussion}
 \section{Interpretation}
-\todowrite{Explain what measured results mean after the experiments are complete.}
+The revised prompt increased exact agreement from 37 to 38 fields
+out of 39 in the observed runs. The only field whose exact-match status
+improved was case type on the messy form. Preserving the written label
+allowed the reviewer to see what the form actually said, while the
+validator still identified a category that needed attention. This
+case illustrates the value of keeping the original transcription
+available alongside the validation outcome.
+
+The email failure illustrates a different problem. Claude produced a
+plausible address by changing the domain. Both the original and the
+changed values fit the email syntax that the validator checks. A format
+rule therefore provides little protection against a silent change of
+this kind. A reviewer would need to compare the extracted address with
+the source. The first-name initial presents a related but distinct gap.
+The source and extraction agreed, yet the identity information was
+still incomplete under the review rubric. The current name check
+accepts a nonblank value.
+
+The review comparison shows why the two outcomes need their own
+measures. The revised prompt transcribed one additional field correctly,
+while both versions caught the same six review-worthy fields. The
+revised run added two flags on referral sources that were transcribed
+correctly. Their exact trigger is unavailable in the saved reports.
+Recording the reason alongside each benchmark flag would make it
+possible to tell whether a model note, confidence score, or rule led
+to the review.
 
 \section{Limitations and Threats to Validity}
-\todowrite{Discuss input quality, use of synthetic data, ambiguous fields, potential false alerts, and generalization limits.}
+The evaluation used three synthetic images from one template. It
+does not characterize performance on scans from other templates,
+multi-page PDFs, or real intake records. The prompt was revised using
+errors from these same examples, so the comparison measures improvement
+on the development samples. One run per prompt leaves open how much
+model variability could affect the observed difference. A follow-up
+would use fresh labeled forms and repeat each prompt version across
+multiple runs with the same configuration.
+
+The reference review labels reflect project decisions made after the
+two live runs. Some judgments depend on how the application is used.
+For example, an initial may be acceptable for an informal intake
+record and insufficient when a reviewer needs a full legal name.
+The reported precision and recall describe agreement with the chosen
+rubric. A larger review study could use explicit criteria and independent
+reviewers, then report how often they agree before scoring the system.
+
+Finally, the confidence threshold was used as a heuristic. The study
+does not estimate calibration, processing latency, or cost per form.
+Reporting those outcomes would require collecting confidence and
+timing records on a broader set of inputs.
 
 \chapter{Conclusion and Future Work}
 \todowrite{Summarize supported findings, not planned outcomes. Describe future document schemas, review workflows, and integrations separately from completed work.}

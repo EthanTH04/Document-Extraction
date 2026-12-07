@@ -1,8 +1,6 @@
 \documentclass[11pt,letterpaper]{report}
 
 % CSC / CTC 492 - Senior Design
-% Working research-paper skeleton. This draft contains planned sections,
-% not completed experiments or claimed results.
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -33,12 +31,9 @@
   showstringspaces=false
 }
 
-\newcommand{\todowrite}[1]{\par\noindent\textit{Draft placeholder: #1}\par}
-
 \begin{document}
 \pagenumbering{gobble} % prevent duplicate PDF page anchors from title matter
 
-% Cover page - update the placeholders below before submitting.
 \begin{titlepage}
 \centering
 \vspace*{1.3in}
@@ -50,23 +45,31 @@
 \vspace{0.25in}
 {\Large Structured Document Extraction, Validation, and Human Review\par}
 \vspace{1.1in}
-{\large Student: [Your Name]\par}
+{\large Student: Ethan Henderson\par}
 \vspace{0.15in}
-{\large Instructor: [Confirm Instructor Name]\par}
+{\large Instructor: Brad Hollister\par}
 \vfill
-{\large Fall 2026 --- Working Draft\par}
+{\large Fall 2026\par}
 \end{titlepage}
 
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-This project studies the extraction and validation of structured information from
-unstructured documents. An initial Python prototype processes a predefined set
-of fields from sample intake documents and applies field-validation rules.
-The planned evaluation compares extracted fields against labeled synthetic
-intake forms and measures how reliably validation flags fields that need human
-review.
-\todowrite{Revise this abstract after experiments are complete. Include the final method, actual measured results, limitations, and contributions.}
+Document Extractor is a Python command-line prototype that transcribes 13
+fields from an intake form and identifies values that need human review.
+It checks the structure of responses from Claude Sonnet 5.5, applies
+deterministic validation, and reports warnings and errors. The evaluation
+compared the original and revised extraction prompts on the same three
+synthetic intake forms using 39 labeled field values per run.
+The original prompt matched 37 of 39 fields exactly. The revised prompt
+matched 38 of 39 and preserved an unfamiliar case-type label. The
+model continued to change a suspected typo in an email domain, and
+the changed value passed the validator's syntax check. Both runs caught
+six of eight fields designated for review by a retrospective rubric.
+The revised run added two flags outside that rubric. These results
+describe the observed runs on one form template and illustrate why
+transcription accuracy and the usefulness of review flags require
+separate evaluation.
 
 \tableofcontents
 \clearpage
@@ -74,21 +77,66 @@ review.
 
 \chapter{Introduction}
 \section{Motivation}
-Intake forms can contain missing, ambiguous, or inconsistent information.
-Transcribing and checking these forms can require manual review. This project
-examines how structured extraction and validation can help reviewers identify
-fields that need attention.
-\todowrite{Add a documented motivation with sources and define the actual target workflow.}
+An intake form combines fixed questions with answers that vary in content
+and quality. A paper form may be scanned at an angle, or an answer may be
+shortened or left blank. A program that converts the answers into
+structured records has to associate each answer with the right field
+and preserve the information that a reviewer would need to interpret it.
+Research on form understanding makes a similar distinction between
+recognizing text and linking it to the appropriate field \cite{jaume2019funsd}.
+
+A record can be well structured and still contain an error. For
+instance, changing one letter in an email domain can create another
+string that passes an email-format check. In other cases, a faithful
+transcription can expose a problem on the original form, such as a
+telephone number with no area code. This project treats both cases as
+relevant to intake review. One calls for checking fidelity to the source.
+The other calls for deciding whether the source value is sufficient
+for the intended workflow.
+
+The intended workflow is to process one synthetic intake form at a
+time and give a reviewer a readable report. The pipeline retains
+the original extracted values and computes normalized values where
+applicable. The command-line report displays those normalized
+values and any messages or extraction notes that accompany them.
+The reviewer can inspect the original form and decide what to
+confirm. The project's evaluation focuses on the information
+provided to that reviewer.
 
 \section{Research Question}
-\emph{How reliably can a document-processing system extract structured fields
-from synthetic intake forms and flag fields that need human review?}
-\todowrite{Refine the research question before collecting experimental data.}
+\emph{On three labeled synthetic intake forms, how does a prompt
+revision affect exact field transcription and agreement with a
+field-level review rubric?}
 
-\section{Scope and Planned Contributions}
-The current prototype extracts predefined fields from intake forms and applies
-validation rules. Planned work measures field-level extraction accuracy and
-the effectiveness of review flags on labeled synthetic forms.
+The extraction comparison holds the model and sample images fixed
+and compares the original prompt with a revision that asks for more
+literal transcription. The review comparison asks whether the
+resulting flags identify the fields designated for review.
+The experiment records these outcomes separately, since a field can
+match the source and still be flagged appropriately.
+
+\section{Scope and Contributions}
+The implementation accepts document images and PDFs and supports a
+single intake schema. The live comparison uses three single-page
+synthetic PNGs from that schema. This choice bounds the experiment to a
+workflow that can be checked field by field. The report distinguishes
+the pipeline's supported inputs from the material included in the
+live evaluation.
+
+The project contributes a command-line pipeline with a structured
+extraction contract and a separate validation module, a reproducible
+field-level scoring harness, and a small comparison of prompt versions
+with observed failure cases. The harness reports coverage as well as
+accuracy, allowing a reader to see when a failed document has reduced
+the number of fields evaluated. An offline mode supplies fixed,
+hand-written fixture responses for local testing and demonstrations.
+
+The practical question is how a reviewer would use the output. A
+review flag should point to a field that merits attention. A canonical
+value can simplify downstream use, while the original text preserves
+the evidence needed to confirm it. These requirements motivate keeping
+the extraction, normalization, and review decisions visible as separate
+parts of the report.
 
 \chapter{Background and Related Work}
 \section{Form Understanding}
@@ -219,6 +267,15 @@ A response that fails extraction or schema validation is recorded as a
 document failure by the benchmark. The report includes the number of
 expected and evaluated fields so a failed document cannot disappear from
 the evaluation coverage.
+
+Each live call sends the system instructions, one message containing
+the document image and field list, and a response limit of 2,000
+tokens. After collecting the text blocks from the response, the
+extractor removes an enclosing code fence when present and
+parses the remaining text. Validation of the structure happens
+before the benchmark scores the fields. This order gives the experiment
+an explicit distinction between the quality of a returned value and
+whether a document produced a response the application could process.
 
 The original prompt asked for transcription as written and listed the
 allowed values for the case-type field. The first run returned a generic
@@ -450,7 +507,47 @@ Reporting those outcomes would require collecting confidence and
 timing records on a broader set of inputs.
 
 \chapter{Conclusion and Future Work}
-\todowrite{Summarize supported findings, not planned outcomes. Describe future document schemas, review workflows, and integrations separately from completed work.}
+\section{Conclusion}
+Document Extractor demonstrates a document-to-report workflow for one
+intake form. The pipeline sends a document image to a vision-language
+model, verifies the resulting JSON structure, applies validation rules,
+and displays fields that need review. The benchmark scores raw
+transcription and tracks review flags so those two behaviors can be
+inspected separately.
+
+In the two observed live runs, the field exact-match count increased
+from 37 to 38 out of 39. The revised prompt preserved the source case
+type on the noisy form. The persistent email substitution shows that a
+format rule cannot verify whether an otherwise plausible value agrees
+with the original image. Review performance showed a similar need for
+careful interpretation. Both runs caught six of eight reference flags.
+The same two expected fields were missed, and the revised run added
+two referral-source flags. The results support an account of how
+these forms were processed and identify which parts of the pipeline
+would benefit from further evaluation.
+
+\section{Future Work}
+A direct follow-up would use held-out forms with different layouts and
+image quality, then repeat both prompt versions on each form. That
+experiment could estimate how often the case-type improvement recurs and
+how much the output changes from run to run. The same evaluation should
+retain per-field results because similar overall scores can hide
+different failure patterns.
+
+The review benchmark could record rule messages and the confidence or
+notes attached to each flag. That additional information would help
+distinguish unexpected rule behavior from a model's own uncertainty.
+An independent set of human review annotations would also make it
+possible to measure agreement between reviewers before using their
+decisions to evaluate the prototype.
+
+A source-linked review interface could display the relevant part of
+the image beside an extracted value. The missed email demonstrates
+why this would help. A reviewer could compare the two spellings,
+confirm which address appears in the source, and separately decide
+whether the source address needs confirmation. Such an interface
+would extend the existing pipeline while keeping review decisions and
+the original transcription available for later inspection.
 
 \chapter*{References}
 \addcontentsline{toc}{chapter}{References}
@@ -460,14 +557,299 @@ timing records on a broader set of inputs.
 \addcontentsline{toc}{chapter}{Glossary}
 \begin{description}
   \item[Document extraction] Converting relevant information from a document into structured fields.
+  \item[Exact match] Case-sensitive equality between an extracted value and its labeled source value, including matching nulls for blanks.
+  \item[Fixture] A stored, hand-written extraction response used as a fixed input for testing.
+  \item[Model-reported confidence] A score generated by the model in the extraction response. It is used here as a review signal.
   \item[Schema] A definition of expected fields and data types.
   \item[Validation rule] A test that checks data against an explicitly defined constraint.
   \item[Review flag] An indication that an extracted field needs human assessment.
   \item[Human review] A person checks a flagged result before it is treated as confirmed.
+  \item[Review precision] The fraction of raised flags that agree with the reference review labels.
+  \item[Review recall] The fraction of reference review labels that the system flags.
 \end{description}
 
 \appendix
-\chapter{Supplementary Material}
-\todowrite{Add sample input descriptions, additional tables, reproducibility details, and experiment outputs as needed.}
+\chapter{Evaluation Materials}
+\section{Sample Forms}
+The three images and their answer key are in the repository's
+\texttt{samples/} directory. The images are synthetic. Each provides
+13 field slots, and the answer key includes null labels for blank
+fields. Table~\ref{tab:sample-inventory} lists the purpose of each
+image in the evaluation.
+
+\begin{table}[htbp]
+\centering
+\caption{Sources for the three-form evaluation.}
+\label{tab:sample-inventory}
+\begin{tabular}{@{}lp{0.65\textwidth}@{}}
+\toprule
+File & Purpose \\
+\midrule
+\texttt{01\_clean.png} & Baseline transcription on a clearly printed form with all field values present. \\
+\texttt{02\_stale.png} & A correctly transcribed date should still trigger the configured age-of-incident rule. \\
+\texttt{03\_messy.png} & A skewed and noisy image tests transcription of unusual values and the review of incomplete or suspicious entries. \\
+\texttt{ground\_truth.json} & Expected raw values, indexed first by image filename and then by field key. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The clean form checks whether a straightforward image can be processed
+without a transcription mismatch. The older-incident form distinguishes
+a correct reading from a value that merits review. The messy form
+combines both sources of difficulty. Some of its unusual entries can
+be copied correctly, while visual noise and familiar spellings can
+influence what the model returns.
+
+\section{Intake Field Contract}
+The response contains all field keys listed below. The required column
+describes the validator's rules for a nonblank value. Optional fields
+can contain a null value. Each response field still has the same
+structure with a value, confidence score, and optional note.
+
+\begin{table}[htbp]
+\centering
+\caption{Field keys and validation rules.}
+\label{tab:field-contract}
+\begin{tabular}{@{}llp{0.47\textwidth}@{}}
+\toprule
+Field key & Required & Validation or review rule \\
+\midrule
+\texttt{full\_name} & Yes & Check that the value is present. \\
+\texttt{date\_of\_birth} & Yes & Parse the date, check plausibility, and flag a minor. \\
+\texttt{phone} & Yes & Check the supported US number format and normalize it. \\
+\texttt{email} & No & Check address syntax when a value is present. \\
+\texttt{street\_address} & Yes & Check that the value is present. \\
+\texttt{city} & Yes & Check that the value is present. \\
+\texttt{state} & Yes & Check the value against the state-code list. \\
+\texttt{zip\_code} & Yes & Check the expected digit count and normalize the value. \\
+\texttt{case\_type} & Yes & Compare the label with the configured categories. \\
+\texttt{date\_of\_incident} & Yes & Check the date and its relationship to other dates. \\
+\texttt{insurance\_carrier} & No & Allow a blank field. \\
+\texttt{policy\_number} & No & Allow a blank field. \\
+\texttt{referral\_source} & No & Allow a blank field. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reference Review Labels}
+Table~\ref{tab:review-codebook} lists every field labeled for review.
+Each row is one reference flag. All other field slots were labeled
+as clear under this evaluation rubric. An expected flag describes
+the need to confirm the field, even when its transcription agrees
+with the answer key.
+
+\begin{table}[htbp]
+\centering
+\caption{Eight reference review flags established from the source images.}
+\label{tab:review-codebook}
+\begin{tabular}{@{}llp{0.40\textwidth}@{}}
+\toprule
+Form & Field key & Reason for review \\
+\midrule
+Older incident & \texttt{date\_of\_incident} & Outside the configured review window. \\
+Messy & \texttt{full\_name} & First name supplied only as an initial. \\
+Messy & \texttt{date\_of\_birth} & Date indicates a minor. \\
+Messy & \texttt{phone} & Missing area code. \\
+Messy & \texttt{email} & Suspected typo in the domain. \\
+Messy & \texttt{state} & Nonstandard state code. \\
+Messy & \texttt{case\_type} & Written label falls outside the configured categories. \\
+Messy & \texttt{date\_of\_incident} & Date is in the future as of the evaluation. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\chapter{Reproduction and Software Verification}
+\section{Repository Revisions}
+The two live runs used different versions of the prompt on the same
+three images. The benchmark, the answer key, and the revision history
+provide the information needed to repeat the procedure.
+Table~\ref{tab:revisions} identifies the relevant revisions.
+
+\begin{table}[htbp]
+\centering
+\caption{Revisions used to trace the evaluation and its software checks.}
+\label{tab:revisions}
+\begin{tabular}{@{}lp{0.68\textwidth}@{}}
+\toprule
+Revision & Evidence \\
+\midrule
+\texttt{01b81b3} & Benchmark implementation and the original extraction prompt. \\
+\texttt{74ef80d} & Revised prompt used for the second live result. \\
+\texttt{1fa5233} & Merged benchmark, prompt revision, and Sonnet 5.5 default. This version was checked with the 20-test suite and the offline sample set. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The following commands run from the repository root at the merged
+revision. Set up a Python virtual environment first. The two
+\texttt{run.py} commands each display the review report for one form.
+The benchmark covers all three forms, and the test command runs the
+automated suite.
+
+\begin{lstlisting}[language=bash]
+python -m pip install -r requirements.txt
+python run.py samples/01_clean.png --fixture
+python run.py samples/03_messy.png --fixture
+python benchmark.py
+python -m pytest -q
+\end{lstlisting}
+
+For a live comparison, check out the two prompt revisions in a
+separate evaluation checkout. Run \texttt{benchmark.py --live} with
+the explicit model override shown in the Method chapter. The API
+credential is supplied through the terminal environment. Record the
+JSON output of each run and preserve the model identifier and
+validation date along with the revision. Date-sensitive review results
+can change when the same forms are processed on a different day.
+
+\section{What the Tests Verify}
+The validation tests supply extracted-field payloads directly to the
+validator. They cover cases such as a missing required value, a blank
+optional field, malformed dates, short telephone numbers, unrecognized
+state codes, and a confidence score below the configured threshold.
+They also exercise date relationships and test how an extraction note
+or approximate category match surfaces a warning.
+
+The two benchmark tests check scoring and coverage. One modifies a
+fixture response to change only the capitalization of a case type
+and fill a field that should be blank. It checks that both changes are
+reported as exact-match errors. A second test simulates one failed
+document and verifies that the benchmark reports 39 expected fields,
+26 evaluated fields, and one failed document. This prevents a score
+computed from the successful documents from being mistaken for coverage
+of the entire dataset.
+
+\section{Interpreting the Benchmark Report}
+The benchmark report includes its execution mode, model ID for a live
+run, and validation date. For a successful document it records an
+exact-match count, any mismatched field values, and the names of
+fields flagged for review. The total evaluated count helps interpret
+the accuracy field when a document fails. For example, if one of
+three forms fails and the remaining 26 fields all match, the rate
+over evaluated fields is 100 percent with 26 of 39 expected fields
+evaluated. This is an example of the scoring behavior covered by
+the automated test.
+
+The offline report uses \texttt{fixture\_replay} mode. A fixture can
+contain a high-quality response or a deliberate uncertainty case
+without depending on network access. Its results describe the
+local evaluation and reporting code under controlled input. The
+live mode supplies the outputs used to evaluate the model's
+transcription.
+
+\chapter{Field-Level Run Record}
+\section{Extracted Values that Changed}
+Table~\ref{tab:mismatch-record} records the two deviations from the
+answer key in the first run and the values observed in the rerun.
+The email row reports the domain fragment so the difference is
+visible without repeating the full address. All affected values
+came from the messy synthetic form.
+
+\begin{table}[htbp]
+\centering
+\caption{Source and extracted values for the two fields with an original-run mismatch.}
+\label{tab:mismatch-record}
+\begin{tabular}{@{}llll@{}}
+\toprule
+Field & Source value & Original prompt & Revised prompt \\
+\midrule
+Case type & \texttt{Dog bite} & \texttt{other} & \texttt{Dog bite} \\
+Email domain & \texttt{outlok.com} & \texttt{outlook.com} & \texttt{outlook.com} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+In both runs the case-type field was flagged. The original response
+appeared on the review list despite its different raw value. Its
+saved report does not identify the specific reason. The revised
+response preserved the source wording, which falls outside the
+validator's configured categories. This makes the category rule a
+visible part of the interpretation while leaving the source value
+available for comparison.
+
+\section{Observed Review Flags by Field}
+The clean image had no review flags under the original prompt. The
+revised run added a flag for \texttt{referral\_source}. On the
+older-incident form, the original run flagged
+\texttt{date\_of\_incident}. The revised prompt retained that
+flag and added \texttt{referral\_source}.
+
+Both runs flagged the same five fields on the messy image.
+Table~\ref{tab:messy-flags} compares these outputs with the
+reference labels from Appendix~A. By recording the field names, the
+comparison makes it possible to locate the two misses on the
+source form rather than infer them from the total number of flags.
+
+\begin{table}[htbp]
+\centering
+\caption{Observed flags for the seven messy-form fields designated for review.}
+\label{tab:messy-flags}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Field key & Original prompt & Revised prompt \\
+\midrule
+\texttt{full\_name} & Clear & Clear \\
+\texttt{date\_of\_birth} & Flagged & Flagged \\
+\texttt{phone} & Flagged & Flagged \\
+\texttt{email} & Clear & Clear \\
+\texttt{state} & Flagged & Flagged \\
+\texttt{case\_type} & Flagged & Flagged \\
+\texttt{date\_of\_incident} & Flagged & Flagged \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+All six remaining field slots on that form were clear in both runs.
+The blank insurance and policy fields were optional and agreed with
+the null labels in the answer key. The complete set of flags
+reported here is the input used for the precision and recall
+calculation in Table~\ref{tab:reference-flags}.
+
+\chapter{Offline Demonstration Record}
+\section{Expected Report Outcomes}
+On December 6, 2026, the merged application was run once on each
+of the three sample images using \texttt{run.py} with
+\texttt{--fixture}. The fixture path makes the demonstration
+repeatable without a network connection. The program identifies
+this mode in its output. Table~\ref{tab:offline-demo} records the
+summary shown after validation.
+
+\begin{table}[htbp]
+\centering
+\caption{Observed offline demonstration output at the merged revision.}
+\label{tab:offline-demo}
+\begin{tabular}{@{}lrrl@{}}
+\toprule
+Sample & Clear fields & Flagged fields & Document status \\
+\midrule
+Clean & 13 & 0 & \texttt{auto\_accepted} \\
+Older incident & 12 & 1 & \texttt{needs\_review} \\
+Messy & 7 & 6 & \texttt{needs\_review} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Reading the Messy Form Report}
+The exclamation mark denotes a warning and the letter \texttt{X}
+denotes an error. Both count toward the document's review total.
+The messy fixture raises warnings for the name, birth date, and
+case type. It reports errors for the phone, state, and incident
+date. The report provides the rule messages and any extraction
+notes associated with these fields.
+
+The fixture supplies both a confidence of 0.72 and an extraction
+note for the initial-only name. The confidence threshold accounts
+for the displayed warning. This is a useful demonstration of how
+uncertainty can reach the reviewer even when the validator's name
+rule only checks whether a value exists. The live runs did not
+raise this warning. Their measured review behavior is recorded
+separately in Chapter~4.
+
+The email domain remains as written in the stored fixture and
+passes the syntax check. In the live runs the model changed the
+domain, and the changed value also passed. A demonstration of the
+validator can therefore show the same field as clear under two
+different transcriptions. The benchmark's source comparison is
+what exposes the difference.
 
 \end{document}

@@ -104,7 +104,12 @@ python -m pip install -r requirements-viewer.txt
 python -m streamlit run viewer.py
 ```
 
-Open `http://127.0.0.1:8501` in your browser. Select a synthetic sample, then click a flagged field to see why it needs review. The viewer uses stored fixtures and works offline after setup. Use the CLI benchmark for live Claude extraction.
+Open `http://127.0.0.1:8501` in your browser.
+
+- **Sample forms** replays the saved synthetic fixtures offline. Click a flagged field to see the reason.
+- **Upload a form** accepts one personal injury intake form as a PDF, PNG, or JPEG, up to 5 MB and four PDF pages. Set `ANTHROPIC_API_KEY` in your terminal before starting the viewer. The preview stays in the viewer session. Click **Extract fields** to send the page images to Claude and review the 13 supported intake fields.
+
+A form can use a different layout, but extraction accuracy can vary with the layout and scan quality. The viewer uses the same intake schema for every file.
 
 ## Project Structure
 

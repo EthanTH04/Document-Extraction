@@ -115,6 +115,7 @@ resulting flags identify the fields designated for review.
 The experiment records these outcomes separately, since a field can
 match the source and still be flagged appropriately.
 
+\clearpage
 \section{Scope and Contributions}
 The implementation accepts document images and PDFs and supports a
 single intake schema. The live comparison uses three single-page
@@ -408,6 +409,7 @@ Messy form & 5 & 5 \\
 \end{tabular}
 \end{table}
 
+\clearpage
 \section{Comparison with Reference Review Labels}
 The clean form had no reference flags. The older incident form had one
 for the incident date, which fell outside the prototype's configured
@@ -483,6 +485,7 @@ Recording the reason alongside each benchmark flag would make it
 possible to tell whether a model note, confidence score, or rule led
 to the review.
 
+\clearpage
 \section{Limitations and Threats to Validity}
 The evaluation used three synthetic images from one template. It
 does not characterize performance on scans from other templates,
@@ -600,6 +603,7 @@ combines both sources of difficulty. Some of its unusual entries can
 be copied correctly, while visual noise and familiar spellings can
 influence what the model returns.
 
+\clearpage
 \section{Intake Field Contract}
 The response contains all field keys listed below. The required column
 describes the validator's rules for a nonblank value. Optional fields
@@ -702,6 +706,7 @@ JSON output of each run and preserve the model identifier and
 validation date along with the revision. Date-sensitive review results
 can change when the same forms are processed on a different day.
 
+\clearpage
 \section{What the Tests Verify}
 The validation tests supply extracted-field payloads directly to the
 validator. They cover cases such as a missing required value, a blank
@@ -767,6 +772,7 @@ validator's configured categories. This makes the category rule a
 visible part of the interpretation while leaving the source value
 available for comparison.
 
+\clearpage
 \section{Observed Review Flags by Field}
 The clean image had no review flags under the original prompt. The
 revised run added a flag for \texttt{referral\_source}. On the

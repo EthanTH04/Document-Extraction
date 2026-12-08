@@ -95,6 +95,17 @@ python benchmark.py
 
 This compares hand-written fixtures with the labeled synthetic intake forms and reports exact field matches, mismatches, and review flags. Use `python benchmark.py --live` with `ANTHROPIC_API_KEY` to measure live Claude extraction. Live runs may incur charges. The report shows how many fields were evaluated, and the command exits with an error status if any document failed to extract.
 
+### Open the browser viewer
+
+From the project folder with the virtual environment active, install the optional viewer dependencies and start Streamlit:
+
+```bash
+python -m pip install -r requirements-viewer.txt
+python -m streamlit run viewer.py
+```
+
+Open `http://127.0.0.1:8501` in your browser. Select a synthetic sample, then click a flagged field to see why it needs review. The viewer uses stored fixtures and works offline after setup. Use the CLI benchmark for live Claude extraction.
+
 ## Project Structure
 
 ```text

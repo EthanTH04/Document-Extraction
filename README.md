@@ -95,6 +95,22 @@ python benchmark.py
 
 This compares hand-written fixtures with the labeled synthetic intake forms and reports exact field matches, mismatches, and review flags. Use `python benchmark.py --live` with `ANTHROPIC_API_KEY` to measure live Claude extraction. Live runs may incur charges. The report shows how many fields were evaluated, and the command exits with an error status if any document failed to extract.
 
+### Open the browser viewer
+
+From the project folder with the virtual environment active, install the optional viewer dependencies and start Streamlit:
+
+```bash
+python -m pip install -r requirements-viewer.txt
+python -m streamlit run viewer.py
+```
+
+Open `http://127.0.0.1:8501` in your browser.
+
+- **Sample forms** replays the saved synthetic fixtures offline. Click a flagged field to see the reason.
+- **Upload a form** accepts one personal injury intake form as a PDF, PNG, or JPEG, up to 5 MB and four PDF pages. Set `ANTHROPIC_API_KEY` in your terminal before starting the viewer. The preview stays in the viewer session. Click **Extract fields** to send the page images to Claude and review the 13 supported intake fields.
+
+A form can use a different layout, but extraction accuracy can vary with the layout and scan quality. The viewer uses the same intake schema for every file.
+
 ## Project Structure
 
 ```text

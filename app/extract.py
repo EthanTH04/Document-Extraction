@@ -11,6 +11,7 @@ import base64
 import io
 import json
 import os
+from contextlib import closing
 from pathlib import Path
 from typing import Optional
 
@@ -18,6 +19,11 @@ from .schema import IntakeForm, prompt_field_list
 
 MODEL = os.environ.get("IDP_MODEL", "claude-sonnet-5-5")
 MAX_PAGES = 4
+MAX_UPLOAD_MB = 5
+MAX_UPLOAD_IMAGE_DIMENSION = 4000
+UPLOAD_IMAGE_FORMATS = {"png": "PNG", "jpg": "JPEG", "jpeg": "JPEG"}
+UPLOAD_TYPES = ("pdf", *UPLOAD_IMAGE_FORMATS)
+MAX_UPLOAD_BYTES = MAX_UPLOAD_MB * 1024**2
 
 SYSTEM_PROMPT = """You read client intake forms for a personal injury law firm \
 and return the fields as JSON.
@@ -62,20 +68,61 @@ def pdf_has_text_layer(data: bytes) -> bool:
         return False
 
 
-def pdf_to_images(data: bytes, max_pages: int = MAX_PAGES) -> list[bytes]:
-    """Rasterize PDF pages to PNG bytes at a resolution the model can read."""
+def pdf_to_images(
+    data: bytes, max_pages: int = MAX_PAGES, *, require_all_pages: bool = False,
+) -> list[bytes]:
+    """Rasterize PDF pages for the model, with stricter limits for browser uploads."""
     import pypdfium2 as pdfium
 
-    doc = pdfium.PdfDocument(io.BytesIO(data))
-    out: list[bytes] = []
-    for i in range(min(len(doc), max_pages)):
-        page = doc[i]
-        # scale 2.0 ~= 144 DPI, enough for handwriting without huge payloads
-        pil = page.render(scale=2.0).to_pil()
-        buf = io.BytesIO()
-        pil.save(buf, format="PNG")
-        out.append(buf.getvalue())
-    return out
+    images: list[bytes] = []
+    scale = 2.0  # 144 DPI
+    with pdfium.PdfDocument(data) as document:
+        page_count = len(document)
+        if require_all_pages and not 1 <= page_count <= max_pages:
+            raise ValueError(f"Choose a PDF with 1 to {max_pages} pages.")
+
+        for index in range(min(page_count, max_pages)):
+            with closing(document[index]) as page, io.BytesIO() as buffer:
+                if require_all_pages and max(page.get_size()) * scale > MAX_UPLOAD_IMAGE_DIMENSION:
+                    raise ValueError("This PDF has a page that is too large to process.")
+                with closing(page.render(scale=scale)) as bitmap, bitmap.to_pil() as image:
+                    image.save(buffer, format="PNG")
+                rendered = buffer.getvalue()
+                if require_all_pages and len(rendered) > MAX_UPLOAD_BYTES:
+                    raise ValueError("A rendered PDF page is too large. Try a smaller scan.")
+                images.append(rendered)
+    return images
+
+
+def prepare_upload(filename: str, data: bytes) -> list[bytes]:
+    """Validate an uploaded file and return the same page images used for extraction."""
+    from PIL import Image
+    from pypdfium2 import PdfiumError
+
+    if not data:
+        raise ValueError("The selected file is empty.")
+    if len(data) > MAX_UPLOAD_BYTES:
+        raise ValueError(f"Choose a file no larger than {MAX_UPLOAD_MB} MB.")
+
+    extension = Path(filename).suffix.lower().lstrip(".")
+    if extension == "pdf":
+        try:
+            return pdf_to_images(data, require_all_pages=True)
+        except PdfiumError as error:
+            raise ValueError("Choose a readable PDF without password protection.") from error
+
+    image_format = UPLOAD_IMAGE_FORMATS.get(extension)
+    if image_format is None:
+        raise ValueError("Choose a PDF, PNG, or JPEG file.")
+    try:
+        with Image.open(io.BytesIO(data), formats=[image_format]) as image:
+            if max(image.size) > MAX_UPLOAD_IMAGE_DIMENSION:
+                raise ValueError(f"Use an image no larger than {MAX_UPLOAD_IMAGE_DIMENSION} pixels per side.")
+            image.load()
+    except (OSError, Image.DecompressionBombError) as error:
+        raise ValueError(f"Choose a readable {image_format} image.") from error
+
+    return [data]
 
 
 def load_as_images(path: Path) -> list[bytes]:
@@ -98,14 +145,16 @@ def _media_type(img: bytes) -> str:
 # --------------------------------------------------------------------------
 
 def extract(path: Path) -> tuple[dict, dict]:
+    return extract_images(load_as_images(path))
+
+
+def extract_images(images: list[bytes]) -> tuple[dict, dict]:
     """
     Returns (fields, meta).
 
     fields maps field name -> {"value", "confidence", "note"}.
     meta carries what happened: page count, model used, token usage.
     """
-    images = load_as_images(path)
-
     api_key = os.environ.get("ANTHROPIC_API_KEY")
     if not api_key:
         raise RuntimeError(

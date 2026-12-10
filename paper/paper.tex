@@ -1,6 +1,6 @@
 \documentclass[11pt,letterpaper]{report}
 
-% CSC / CTC 492 - Senior Design
+% CSC 492 - Senior Design
 \usepackage[margin=1in]{geometry}
 \usepackage[T1]{fontenc}
 \usepackage[utf8]{inputenc}
@@ -39,7 +39,7 @@
 \vspace*{1.3in}
 {\Large California State University, Dominguez Hills\par}
 \vspace{0.3in}
-{\large CSC / CTC 492 -- Senior Design\par}
+{\large CSC 492 -- Senior Design\par}
 \vspace{0.9in}
 {\Huge\bfseries Document Extractor\par}
 \vspace{0.25in}
@@ -55,21 +55,18 @@
 \pagenumbering{roman}
 \chapter*{Abstract}
 \addcontentsline{toc}{chapter}{Abstract}
-Document Extractor is a Python command-line prototype that transcribes 13
-fields from an intake form and identifies values that need human review.
-It checks the structure of responses from Claude Sonnet 5.5, applies
-deterministic validation, and reports warnings and errors. The evaluation
-compared the original and revised extraction prompts on the same three
-synthetic intake forms using 39 labeled field values per run.
-The original prompt matched 37 of 39 fields exactly. The revised prompt
-matched 38 of 39 and preserved an unfamiliar case-type label. The
-model continued to change a suspected typo in an email domain, and
-the changed value passed the validator's syntax check. Both runs caught
-six of eight fields designated for review by a retrospective rubric.
-The revised run added two flags outside that rubric. These results
-describe the observed runs on one form template and illustrate why
-transcription accuracy and the usefulness of review flags require
-separate evaluation.
+Document Extractor is a Python app that reads 13 fields from personal-injury
+intake forms. Users upload a PDF or image and see the extracted answers beside
+the original form. After Claude Sonnet 5.5 reads the form, the app checks
+that the expected fields are present and flags issues such as a missing name
+or a phone number without an area code.
+
+On three synthetic forms, the app flagged six of the eight fields marked for
+review in both runs. The second run also raised two extra flags. The runs used
+different versions of the instructions given to Claude. The first run matched
+37 of 39 labeled values, and the second matched 38 of 39. In both runs, Claude
+changed a misspelled email domain, and the changed address passed the format
+check. The benchmark measures copying accuracy and review flags separately.
 
 \tableofcontents
 \clearpage
@@ -77,67 +74,48 @@ separate evaluation.
 
 \chapter{Introduction}
 \section{Motivation}
-An intake form combines fixed questions with answers that vary in content
-and quality. A paper form may be scanned at an angle, or an answer may be
-shortened or left blank. A program that converts the answers into
-structured records has to associate each answer with the right field
-and preserve the information that a reviewer would need to interpret it.
-Research on form understanding makes a similar distinction between
-recognizing text and linking it to the appropriate field \cite{jaume2019funsd}.
+An intake form may have hard-to-read handwriting, shortened answers, or
+blank fields. A crooked scan can make it harder to see which answer goes
+with which question. Document Extractor reads the form and shows which
+answers a person should check. Research on form understanding also treats
+reading text and matching it to the right question as separate tasks
+\cite{jaume2019funsd}.
 
-A record can be well structured and still contain an error. For
-instance, changing one letter in an email domain can create another
-string that passes an email-format check. In other cases, a faithful
-transcription can expose a problem on the original form, such as a
-telephone number with no area code. This project treats both cases as
-relevant to intake review. One calls for checking fidelity to the source.
-The other calls for deciding whether the source value is sufficient
-for the intended workflow.
+An email address can pass a format check even if a letter was copied
+incorrectly. A phone number can be copied exactly and still need review
+if the area code is missing. The project checks how often the system
+copies answers as written and how often it flags answers that need a
+closer look.
 
-The intended workflow is to process one synthetic intake form at a
-time and give a reviewer a readable report. The pipeline retains
-the original extracted values and computes normalized values where
-applicable. The command-line report displays those normalized
-values and any messages or extraction notes that accompany them.
-The reviewer can inspect the original form and decide what to
-confirm. The project's evaluation focuses on the information
-provided to that reviewer.
+The app processes one form at a time. It keeps the text Claude returned
+and can show it in a standard format, such as a consistently formatted
+phone number. The command-line report and browser viewer show the
+results and the reasons for any flags. The browser viewer puts the
+results beside the source form so the reviewer can compare them.
 
 \section{Research Question}
-\emph{On three labeled synthetic intake forms, how does a prompt
-revision affect exact field transcription and agreement with a
-field-level review rubric?}
+\emph{How well does Document Extractor flag missing, invalid, or unclear
+answers on synthetic intake forms?}
 
-The extraction comparison holds the model and sample images fixed
-and compares the original prompt with a revision that asks for more
-literal transcription. The review comparison asks whether the
-resulting flags identify the fields designated for review.
-The experiment records these outcomes separately, since a field can
-match the source and still be flagged appropriately.
+The benchmark compares the app's flags with a list of fields we marked
+for review. It uses the same model and forms in both runs to see whether
+asking Claude to copy answers as written changes which fields are flagged.
+The benchmark also checks whether the extracted answers match the form.
+An incomplete answer can be copied correctly and still need review.
 
 \clearpage
 \section{Scope and Contributions}
-The implementation accepts document images and PDFs and supports a
-single intake schema. The live comparison uses three single-page
-synthetic PNGs from that schema. This choice bounds the experiment to a
-workflow that can be checked field by field. The report distinguishes
-the pipeline's supported inputs from the material included in the
-live evaluation.
+The app accepts PDFs and images and looks for the same 13 fields in
+each document. The live tests used three single-page synthetic PNGs
+from one intake-form template so each answer could be checked by hand.
 
-The project contributes a command-line pipeline with a structured
-extraction contract and a separate validation module, a reproducible
-field-level scoring harness, and a small comparison of prompt versions
-with observed failure cases. The harness reports coverage as well as
-accuracy, allowing a reader to see when a failed document has reduced
-the number of fields evaluated. An offline mode supplies fixed,
-hand-written fixture responses for local testing and demonstrations.
-
-The practical question is how a reviewer would use the output. A
-review flag should point to a field that merits attention. A canonical
-value can simplify downstream use, while the original text preserves
-the evidence needed to confirm it. These requirements motivate keeping
-the extraction, normalization, and review decisions visible as separate
-parts of the report.
+The project includes an extraction pipeline, a browser viewer, and a
+benchmark. The pipeline keeps Claude's answers separate from the rules
+used to check them. The browser viewer shows the source form, the
+extracted values, and the reasons for review. The benchmark counts how
+many values matched and how many could be scored if a document failed.
+An offline mode uses saved, hand-written responses to let users run the
+demo and check the rules without making a Claude API call.
 
 \chapter{Background and Related Work}
 \section{Form Understanding}
@@ -156,101 +134,93 @@ entities. These distinctions matter because a system can correctly
 read the characters in an answer and still attach the answer to the
 wrong question.
 
-This project uses a fixed intake form and treats field assignment and
-transcription together. A value counts as correct only when it matches
-the answer for its intended field. The synthetic examples make it
-possible to inspect the source of each mismatch and control which fields
-are incomplete or unusual. A dataset with varied layouts and naturally
-noisy scans, as in FUNSD, would be needed to study generalization beyond
-the project template. FUNSD supplies context for that design choice.
-The present evaluation uses the three project forms and their own
-field labels.
+This project uses one intake-form layout. An answer counts as correct
+when the app copies the right text and puts it in the right field. The
+three synthetic forms let us choose which answers to leave blank or make
+harder to read. A larger set with different layouts and scan quality,
+as in FUNSD, would help test how well the method works on other forms.
 
 \section{From Document Images to Structured Data}
-One architecture for document extraction uses optical character
-recognition (OCR) to produce text and its locations, then assigns the
-recognized text to fields. An error in a character or text box can
-propagate to the later field assignment. Kim et al.\ developed Donut,
-a document-understanding model that processes the page image without a
-separate OCR engine \cite{kim2022donut}. Its visual encoder supplies
-features to a text decoder, and the generated sequence is converted to
-a structured representation such as JSON.
+One way to extract answers is to use optical character recognition (OCR)
+to read text and locate it on a page. A later step matches that text to
+fields. A mistake in either the text or its location can put the wrong
+answer in a field. Kim et al.\ developed Donut, a model that reads page
+images and produces structured answers without a separate OCR engine
+\cite{kim2022donut}.
 
-Document Extractor takes the page image as input to a hosted
-vision-language model and requests JSON for a predetermined set of
-fields. The model is prompted at inference time, and the application
-checks the returned structure. Donut provides an example of generating
-structured data from document images. Its reported benchmark scores
-refer to its own trained models, tasks, and datasets.
+Document Extractor sends a page image to Claude and asks for answers in
+JSON, a text format that organizes each answer under a field name. The
+app specifies the expected fields and checks that it received them.
+Donut provides an earlier example of turning document images into
+structured data. Its benchmark scores describe its own models, tasks,
+and datasets.
 
-Generating structured output introduces two distinct checks. The
-response must first be valid JSON with the expected keys and types.
-Each field can then be evaluated for fidelity to its source and
-suitability for use. A correctly typed JSON string can contain a value
-that was read incorrectly. Conversely, a partial phone number can be
-copied exactly and still need review. The project's separate output
-schema, extraction score, and validation rules make these outcomes
-observable.
+The app reads the response as JSON and checks that each field has the
+expected type. The benchmark compares the answers with the form. The
+review rules flag issues such as missing information.
 
 \section{Validation and Human Review}
-Validation can identify issues that are visible in the extracted data,
-such as a missing required field or a malformed telephone number. It
-can also send uncertain values to a reviewer using evidence supplied by
-the extractor. Document Extractor combines these approaches by raising
-review flags for rule violations, low reported confidence, or an
-extraction note.
+The app can spot problems in the extracted answers, such as a missing
+name or an incomplete phone number. It also flags an answer when Claude
+reports low confidence or leaves a note about something unclear.
 
-A confidence score is calibrated when cases assigned a given
-probability are correct at approximately that frequency. Guo et al.\
-showed that confidence and empirical correctness can diverge in modern
-neural-network classifiers \cite{guo2017calibration}. Their work
-motivates measuring the reliability of confidence scores. The scores
-in this project are generated by the language model as part of its
-response, while the classifiers in that study supplied predictive
-probabilities. The prototype uses its confidence threshold as a review
-heuristic. Establishing a probability of correctness would require
-comparing reported scores with observed correctness on substantially
-more labeled fields.
+A confidence score is calibrated if answers given that score turn out
+to be correct about as often as it predicts. For example, a calibrated
+score of 0.80 would mean that about 80 percent of the answers with that
+score are correct. Guo et al.\ found that confidence scores from
+neural-network classifiers can disagree with how often those classifiers
+are actually right \cite{guo2017calibration}. In this project, Claude
+supplies a score with each answer. The app uses low scores to flag answers
+for review. Testing how often those scores predict a correct answer
+would require more labeled forms.
 
 Amershi et al.\ recommend helping users understand AI limitations and
 making errors easy to find and correct \cite{amershi2019guidelines}.
 In an intake workflow, that means a reviewer should be able to see
 the value, identify why it was flagged, and compare it with the original
-form. The current command-line report exposes extracted values and
-available rule messages or model notes. A reviewer can consult the
-source image separately. A later review interface could place the
-source and extracted value together and give the reviewer a way to
-record a correction.
+form. The command-line report exposes extracted values and available
+rule messages or model notes. The browser viewer places the source
+form beside the extracted fields and lets the reviewer focus on values
+that need attention.
 
-The study therefore reports exact field matches and agreement with a
-review rubric as separate outcomes. The first measures transcription
-on labeled examples. The second measures which values are surfaced to
-the reviewer under the chosen intake criteria. This design helps
-identify cases in which one outcome improves while the other stays
-the same.
+The study measures two outcomes. It counts the answers that match the
+source and checks whether the app flags the fields we marked for review.
+One measure can improve while the other stays the same.
 
 \chapter{Method}
 \section{System Overview}
-Document Extractor is a Python command-line prototype for transcribing
-personal-injury intake forms into structured data. It first obtains one
-structured response per document. A separate validator then checks the
-values and produces a report for human review. This separation makes it
-possible to evaluate transcription and review behavior independently. For
-example, a telephone number can be transcribed correctly and still be
-incomplete under the validation rules.
+Figure~\ref{fig:pipeline} shows how the app processes one form. Claude
+reads the page images and returns one set of answers for the document.
+The app checks that response, applies its field rules, and shows the
+results for review.
 
-The program has two entry points. The \texttt{run.py} command prints the
-report for a single form, including rule messages and any extraction notes.
-The \texttt{benchmark.py} command processes the labeled sample set and
-produces a JSON report. Both commands use the same extractor and
-validator. Each also supports fixture replay, which uses a hand-written
-response so that the validator and reporting code can be checked without
-model calls.
+\begin{figure}[!ht]
+\centering
+\small
+\fbox{\strut Page preparation}\;\(\to\)\;
+\fbox{\strut Claude extraction}\;\(\to\)\;
+\fbox{\strut Schema check}\;\(\to\)\;
+\fbox{\strut Field rules}\;\(\to\)\;
+\fbox{\strut Field review}
+\caption{Live extraction and review. The pipeline prepares page images,
+checks the structure of Claude's response, and applies field rules before
+showing the extracted values and review findings.}
+\label{fig:pipeline}
+\end{figure}
+
+The \texttt{run.py} command prints a review report for one form, and
+\texttt{benchmark.py} scores the labeled sample set. The Streamlit
+viewer in \texttt{viewer.py} displays the form beside the results and can
+filter to fields that need review. In sample mode it plays back stored
+fixtures. With a configured API key, a reviewer can preview an uploaded
+PDF or image and explicitly request live extraction. Changing the review
+filter or the preview page reuses the extraction result. Uploading a
+different form clears the previous result.
 
 \section{Document Inputs and Data Schema}
-The image ingestion path accepts PNG and JPEG inputs. PDF input is rendered
-to PNG, with up to four pages sent to the model. The live evaluation in
-this study used single-page PNG files.
+The app accepts PNG and JPEG images. It turns PDF pages into PNG images
+and sends up to four pages to Claude for a document. The live tests used
+single-page PNG files.
 
 The intake schema defines 13 fields: client name, date of birth, phone,
 email, street address, city, state, ZIP code, case type, incident date,
@@ -261,58 +231,45 @@ one, and an optional note. A blank or absent value is represented by JSON
 review signal. It has not been calibrated as a probability of correctness.
 
 \section{Extraction and Prompt Revision}
-For live extraction, the program sends the document image and a list of
-requested fields to Claude. It parses the response as JSON and uses
-Pydantic to verify that the response includes the required structure.
-A response that fails extraction or schema validation is recorded as a
-document failure by the benchmark. The report includes the number of
-expected and evaluated fields so a failed document cannot disappear from
-the evaluation coverage.
+The live request sends Claude the instructions, page images, and list of
+fields. The response is limited to 2,000 tokens. If Claude wraps the
+response in a code block, the app removes the markers and reads the JSON
+inside. Pydantic checks for the expected fields and makes sure each field
+has the right type of value, confidence score, and optional note.
 
-Each live call sends the system instructions, one message containing
-the document image and field list, and a response limit of 2,000
-tokens. After collecting the text blocks from the response, the
-extractor removes an enclosing code fence when present and
-parses the remaining text. Validation of the structure happens
-before the benchmark scores the fields. This order gives the experiment
-an explicit distinction between the quality of a returned value and
-whether a document produced a response the application could process.
+If extraction fails or the app cannot read the response, the benchmark
+counts the document as a failure. It reports how many fields it expected
+and how many it actually scored. A failed document therefore reduces
+coverage even if the scores for the other documents are high.
 
-The original prompt asked for transcription as written and listed the
-allowed values for the case-type field. The first run returned a generic
-category for a source label outside that list and silently corrected an
-email domain. The revised prompt removed the category list from extraction
-and explicitly asked the model to preserve spelling, punctuation,
-capitalization, and apparent typos. It also directed the model to copy
-unfamiliar case-type labels as written. The validator retains its own
-category rules, so an unfamiliar label can be preserved for a reviewer
-and still trigger a flag.
+The original prompt asked Claude to copy answers as written and gave it a
+list of allowed case types. On the first run, Claude replaced an
+unfamiliar case type with a general category and changed the spelling of
+an email domain. The revised prompt removed the category list and told
+Claude to keep the spelling, punctuation, capitalization, and apparent
+typos on the form. The app still checks the case type after extraction,
+so it can show an unfamiliar label as written and flag it for review.
 
 \section{Field Validation and Review}
-The validator receives the extracted values, notes, and confidence scores.
-It checks required values, formats such as phone numbers and email
-addresses, and date relationships within a form. Some rules also produce
-normalized values for display, such as a consistent telephone format.
-The benchmark scores raw extracted values before those display
-normalizations are applied.
+The review rules check for missing answers, incomplete phone numbers,
+incorrect email formats, and dates that conflict. For example, the app
+flags an incident dated before the client's birth. Some rules also
+reformat answers for display. The benchmark scores the answers Claude
+returned before any display changes.
 
-A field is flagged if validation assigns a warning or an error. A field
-that otherwise passes its rules can also receive a warning when its
-model-reported confidence is below \(0.85\) or when the extraction includes
-a note. These signals refer to the extracted response. The validator does
-not compare the response with the original image, so a changed value can
-pass a format check if the resulting text is syntactically valid. The
-benchmark uses a separate answer key to detect such changes.
+An answer gets a review flag if a rule returns a warning or error. The
+app also warns on an otherwise clear answer if Claude reports confidence
+below \(0.85\) or includes a note. The rules see only the extracted answers,
+so an answer can pass the format check even if Claude changed it. The
+benchmark uses an answer key to catch those changes.
 
-To evaluate the flags, we inspected the three source images and assigned
-field-level review labels after the live runs. A field needed review
-when the source showed a value outside the prototype's intake rules
-or a visible gap or suspected error that a reviewer should confirm.
-This rubric includes a first name supplied only as an initial and an
-email domain with a suspected typo. Optional blank fields were left
-unflagged. Date labels use November 20, 2026, the date of the live
-evaluation. The labels were applied once to the source images and used
-for both prompt versions.
+After both live runs, we checked the three forms by hand and marked the
+fields that should have been flagged. We marked answers that broke a
+rule or looked incomplete or wrong on the form. Examples include a first
+name written as an initial and an email domain with a suspected typo.
+We left optional blank fields unmarked. For date rules, we used November
+20, 2026, the day of the live runs. Both prompt versions were compared
+with the same list.
 
 \section{Reproducing the Evaluation}
 The two live runs were recorded on November 20, 2026 and used the model ID
@@ -329,34 +286,26 @@ IDP_MODEL=claude-sonnet-5-5 python benchmark.py --live
 
 The benchmark includes the model ID and validation date in the report.
 Recording the date matters because some date rules depend on the day the
-command runs. Repeating the command reproduces the procedure. A model
-response may vary across runs. The offline command below exercises the
-same scoring and review logic using the stored fixtures.
-
-\begin{lstlisting}[language=bash]
-python benchmark.py
-python -m pytest -q
-\end{lstlisting}
+command runs. Model responses may also vary across runs. Appendix~\ref{app:reproduction}
+lists the offline commands for checking the same scoring and review logic
+with stored fixtures.
 
 \chapter{Results}
 \section{Evaluation Dataset}
-The sample set contains three synthetic intake forms. The clean form
-provides a straightforward transcription case, the second form includes
-an older incident date, and the third includes unusual or incomplete
-entries. The answer key in \texttt{samples/ground\_truth.json} contains
-13 labeled values for each form, for 39 field opportunities per run.
-A blank field is labeled \texttt{null}. Both prompt versions received
-the same images. The prompt was revised after inspecting the original
-run, and the revised prompt was evaluated on those same samples.
+The benchmark uses three synthetic intake forms. One is clearly printed,
+one has an older incident date, and one has unusual or incomplete
+answers. The answer key in \texttt{samples/ground\_truth.json} lists 13
+expected values per form, or 39 per run. Blank answers are stored as
+\texttt{null}. We used the same images for both runs and revised the
+instructions after looking at the first run's mistakes.
 
 \section{Field-Level Exact Match}
-The benchmark counts a match when the raw extracted value equals the
-corresponding answer-key value. String comparison is case-sensitive and
-includes punctuation. A blank counts as correct when the key and the
-extraction both contain \texttt{null}. The exact-match rate is the number
-of matches divided by the number of evaluated fields. A failed extraction
-reduces field coverage and is reported separately. Both live runs
-processed all three documents, so each rate uses all 39 fields.
+An exact match means the answer Claude returned is identical to the
+answer key, including capitalization and punctuation. Two
+\texttt{null} values count as a matching blank. To get the exact-match
+rate, divide the number of matches by the number of fields scored.
+Both live runs scored all 39 fields, so no fields were left out of
+either rate.
 
 \begin{table}[htbp]
 \centering
@@ -379,20 +328,17 @@ Both mismatches in the original run were on the messy form. The model
 returned \texttt{other} for the written case type \texttt{Dog bite}.
 It also changed the email domain from \texttt{outlok.com} to
 \texttt{outlook.com}. In the revised run the case type matched exactly
-and still received a review flag. The email domain was changed again
-and received no review flag. This outcome is consistent with the
-validator's use of a syntax check, which accepts the corrected address
-format without seeing the source image.
+and still received a review flag. Claude changed the email domain again,
+and the app left it unflagged. The changed address fit the expected email
+format even though it differed from the address on the form.
 
+\clearpage
 \section{Review Flags Observed}
-The benchmark also reports the field names flagged by the validator.
-Table~\ref{tab:observed-flags} summarizes those observations. Both prompts
-flagged the older incident date and the messy form's case type. In the
-revised live run, referral source was flagged on both the clean form and
-the form with the older incident date. Both of those values matched the
-answer key. The saved benchmark reports list which fields were flagged,
-so these reports alone do not establish whether a format rule, an
-extraction note, or the confidence threshold triggered each flag.
+Table~\ref{tab:observed-flags} shows how many fields the app flagged in
+each run. Both runs flagged the older incident date and the messy form's
+case type. The revised run also flagged the referral source on the clean
+form and on the older form. Both referral sources matched the answer key.
+The saved reports list the flags without recording why each was raised.
 
 \begin{table}[htbp]
 \centering
@@ -411,21 +357,18 @@ Messy form & 5 & 5 \\
 
 \clearpage
 \section{Comparison with Reference Review Labels}
-The clean form had no reference flags. The older incident form had one
-for the incident date, which fell outside the prototype's configured
-review window. The messy form had seven. The client name supplied only
-a first initial. The birth date indicated a minor, and the phone number
-lacked an area code. The email domain had a suspected typo, the state
-entry was outside the accepted codes, and the case type was outside the
-configured categories. The incident date was in the future at the time
-of evaluation.
+We marked zero fields on the clean form, one on the older form, and
+seven on the messy form. The older form's incident was past the app's
+review window. The messy form had a first name written as an initial, a birth
+date showing the client was a minor, a phone number missing an area
+code, a possible email typo, an unrecognized state code, an unfamiliar
+case type, and an incident date in the future.
 
-For each run, we compared the flagged fields with the eight reference
-flags. A hit is a flagged field that also has a reference flag. A miss
-is a reference flag the system did not raise. An extra flag is one the
-system raised on a field without a reference flag. Precision is the
-number of hits divided by the number of observed flags. Recall is the
-number of hits divided by the number of reference flags.
+We compared each run's flags with these eight marks. A hit means both
+the app and our list flagged the field. A miss means the app skipped a
+field on the list. An extra flag means the app flagged a field outside
+the list. Precision is the share of the app's flags that were hits.
+Recall is the share of our marked fields that the app caught.
 
 \begin{table}[htbp]
 \centering
@@ -441,116 +384,89 @@ Revised & 6 & 2 & 2 & 75\% & 75\% \\
 \end{tabular}
 \end{table}
 
-Both live runs missed the same two fields on the messy form: the
-initial-only name and the email with the suspected domain typo. The
-revised run added two referral-source flags, one on the clean form
-and one on the older incident form. Neither referral source met the
-reference rubric for review. Table~\ref{tab:reference-flags} reflects
-agreement with this specific rubric on the three forms.
+Both runs missed the initial-only name and suspected email typo on the
+messy form. The second run also flagged two referral sources that we had
+marked as clear. Table~\ref{tab:reference-flags} shows how closely each
+run matched our review list for these three forms.
 
 \section{Local Verification}
-The merged benchmark version passed 20 automated tests, covering the
-deterministic validator and benchmark scoring. Its offline run matched
-39 of 39 fixture values. These checks exercise the scoring and review
-code with fixed inputs. The live results in
-Table~\ref{tab:exact-matches} provide the evidence about model
-transcription on the three sample images.
+The merged benchmark version passed 20 automated tests covering the
+field rules and benchmark scoring. Its offline run matched
+39 of 39 values using saved answers. These checks show how the app
+scores and flags those fixed answers. The browser-viewer revision
+(\texttt{55db0e2}) passed 24 tests, including checks for uploads and
+reuse of results. Table~\ref{tab:exact-matches} reports the separate
+results from reading the images through the Claude API.
 
 \chapter{Discussion}
 \section{Interpretation}
-The revised prompt increased exact agreement from 37 to 38 fields
-out of 39 in the observed runs. The only field whose exact-match status
-improved was case type on the messy form. Preserving the written label
-allowed the reviewer to see what the form actually said, while the
-validator still identified a category that needed attention. This
-case illustrates the value of keeping the original transcription
-available alongside the validation outcome.
+The score rose from 37 to 38 exact matches because the revised prompt
+copied the messy form's case type correctly. The app still flagged it
+for review, so the reviewer could see both the original label and the
+reason to check it.
 
-The email failure illustrates a different problem. Claude produced a
-plausible address by changing the domain. Both the original and the
-changed values fit the email syntax that the validator checks. A format
-rule therefore provides little protection against a silent change of
-this kind. A reviewer would need to compare the extracted address with
-the source. The first-name initial presents a related but distinct gap.
-The source and extraction agreed, yet the identity information was
-still incomplete under the review rubric. The current name check
-accepts a nonblank value.
+The email shows a limit of format checks. Both versions of the address
+fit the expected email format. To catch the spelling change, a reviewer
+would need to compare the extracted address with the form. The first
+name shows a separate limit. Claude copied the initial correctly, and
+the app checks only whether a name was entered. Our review list called
+for a full first name.
 
-The review comparison shows why the two outcomes need their own
-measures. The revised prompt transcribed one additional field correctly,
-while both versions caught the same six review-worthy fields. The
-revised run added two flags on referral sources that were transcribed
-correctly. Their exact trigger is unavailable in the saved reports.
-Recording the reason alongside each benchmark flag would make it
-possible to tell whether a model note, confidence score, or rule led
-to the review.
+Both prompts caught the same six fields that needed review, even though
+the revised prompt got one more exact match. The revised run also
+flagged two correctly copied referral sources. Saving a reason for each
+flag would help show whether it came from a rule, a low confidence
+score, or a note from Claude.
 
 \clearpage
 \section{Limitations and Threats to Validity}
-The evaluation used three synthetic images from one template. It
-does not characterize performance on scans from other templates,
-multi-page PDFs, or real intake records. The prompt was revised using
-errors from these same examples, so the comparison measures improvement
-on the development samples. One run per prompt leaves open how much
-model variability could affect the observed difference. A follow-up
-would use fresh labeled forms and repeat each prompt version across
-multiple runs with the same configuration.
+The evaluation used three synthetic images from one template. Other
+templates, multi-page PDFs, and real intake records would need their
+own tests. The revised instructions were based on mistakes seen in
+these same examples. With one run per version, the study also leaves
+open how much the results would change if either run were repeated.
 
-The reference review labels reflect project decisions made after the
-two live runs. Some judgments depend on how the application is used.
-For example, an initial may be acceptable for an informal intake
-record and insufficient when a reviewer needs a full legal name.
-The reported precision and recall describe agreement with the chosen
-rubric. A larger review study could use explicit criteria and independent
-reviewers, then report how often they agree before scoring the system.
+We made the review list after the two live runs. What needs review
+depends on how the app is used. An initial may be enough for an informal
+record when a full legal name is unnecessary. The reported precision
+and recall show how closely the app matched our list. A larger study
+could give reviewers the same written criteria, ask them to mark forms
+independently, and check how often they agree.
 
-Finally, the confidence threshold was used as a heuristic. The study
-does not estimate calibration, processing latency, or cost per form.
-Reporting those outcomes would require collecting confidence and
-timing records on a broader set of inputs.
+The app uses low confidence as a reason to ask for review. A larger
+study could measure how often confidence agrees with accuracy, how
+long extraction takes, and what it costs per form.
 
 \chapter{Conclusion and Future Work}
 \section{Conclusion}
-Document Extractor demonstrates a document-to-report workflow for one
-intake form. The pipeline sends a document image to a vision-language
-model, verifies the resulting JSON structure, applies validation rules,
-and displays fields that need review. The benchmark scores raw
-transcription and tracks review flags so those two behaviors can be
-inspected separately.
+Document Extractor reads one intake form at a time and shows its answers
+and review flags beside the original. The benchmark checks how closely
+the extracted answers match the form and which fields the app sends for
+review.
 
-In the two observed live runs, the field exact-match count increased
-from 37 to 38 out of 39. The revised prompt preserved the source case
-type on the noisy form. The persistent email substitution shows that a
-format rule cannot verify whether an otherwise plausible value agrees
-with the original image. Review performance showed a similar need for
-careful interpretation. Both runs caught six of eight reference flags.
-The same two expected fields were missed, and the revised run added
-two referral-source flags. The results support an account of how
-these forms were processed and identify which parts of the pipeline
-would benefit from further evaluation.
+In both live runs, the app flagged six of the eight fields marked for
+review. It missed the abbreviated first name and suspected email typo
+both times. The revised run also raised two extra flags. The exact-match
+count rose from 37 to 38 out of 39 because the revised prompt copied the
+case type correctly. In this test, more accurate copying did not help the
+app catch either of the two problems it had missed.
 
 \section{Future Work}
-A direct follow-up would use held-out forms with different layouts and
-image quality, then repeat both prompt versions on each form. That
-experiment could estimate how often the case-type improvement recurs and
-how much the output changes from run to run. The same evaluation should
-retain per-field results because similar overall scores can hide
-different failure patterns.
+The next test could use new forms with different layouts and scan
+quality. Running each prompt several times on each form would show how
+often the case-type improvement repeats and how much results vary.
+Keeping the results for each field would show which mistakes are common.
 
-The review benchmark could record rule messages and the confidence or
-notes attached to each flag. That additional information would help
-distinguish unexpected rule behavior from a model's own uncertainty.
-An independent set of human review annotations would also make it
-possible to measure agreement between reviewers before using their
-decisions to evaluate the prototype.
+The benchmark could save the rule messages, confidence scores, and notes
+for flagged answers. Reviewers could also label the same forms
+independently to see how often they agree about what to flag.
 
-A source-linked review interface could display the relevant part of
-the image beside an extracted value. The missed email demonstrates
-why this would help. A reviewer could compare the two spellings,
-confirm which address appears in the source, and separately decide
-whether the source address needs confirmation. Such an interface
-would extend the existing pipeline while keeping review decisions and
-the original transcription available for later inspection.
+The browser viewer could highlight the source region for a selected
+field and let reviewers save corrections. The missed email shows how
+this could help. A reviewer could compare the two spellings, confirm
+which one appears on the form, and record whether the source address
+itself needs confirmation. The saved correction could retain the original
+extraction and the reviewer's decision for later inspection.
 
 \chapter*{References}
 \addcontentsline{toc}{chapter}{References}
@@ -559,13 +475,13 @@ the original transcription available for later inspection.
 \chapter*{Glossary}
 \addcontentsline{toc}{chapter}{Glossary}
 \begin{description}
-  \item[Document extraction] Converting relevant information from a document into structured fields.
-  \item[Exact match] Case-sensitive equality between an extracted value and its labeled source value, including matching nulls for blanks.
-  \item[Fixture] A stored, hand-written extraction response used as a fixed input for testing.
-  \item[Model-reported confidence] A score generated by the model in the extraction response. It is used here as a review signal.
+  \item[Document extraction] Reading information from a document and putting it into named fields.
+  \item[Exact match] An answer that matches the answer key, including spelling, capitalization, and punctuation. Two blanks also match.
+  \item[Fixture] A saved, hand-written response used for offline tests or demos.
+  \item[Model-reported confidence] A score Claude assigns to each answer. The app uses low scores to flag answers for review.
   \item[Schema] A definition of expected fields and data types.
-  \item[Validation rule] A test that checks data against an explicitly defined constraint.
-  \item[Review flag] An indication that an extracted field needs human assessment.
+  \item[Validation rule] A check on a value, such as whether a phone number includes an area code.
+  \item[Review flag] A warning or error that tells a person to check an answer.
   \item[Human review] A person checks a flagged result before it is treated as confirmed.
   \item[Review precision] The fraction of raised flags that agree with the reference review labels.
   \item[Review recall] The fraction of reference review labels that the system flags.
@@ -574,11 +490,9 @@ the original transcription available for later inspection.
 \appendix
 \chapter{Evaluation Materials}
 \section{Sample Forms}
-The three images and their answer key are in the repository's
-\texttt{samples/} directory. The images are synthetic. Each provides
-13 field slots, and the answer key includes null labels for blank
-fields. Table~\ref{tab:sample-inventory} lists the purpose of each
-image in the evaluation.
+The repository's \texttt{samples/} folder contains the three synthetic
+forms and their answer key. Each form has 13 fields. The answer key
+stores a blank answer as \texttt{null}.
 
 \begin{table}[htbp]
 \centering
@@ -588,27 +502,24 @@ image in the evaluation.
 \toprule
 File & Purpose \\
 \midrule
-\texttt{01\_clean.png} & Baseline transcription on a clearly printed form with all field values present. \\
-\texttt{02\_stale.png} & A correctly transcribed date should still trigger the configured age-of-incident rule. \\
-\texttt{03\_messy.png} & A skewed and noisy image tests transcription of unusual values and the review of incomplete or suspicious entries. \\
-\texttt{ground\_truth.json} & Expected raw values, indexed first by image filename and then by field key. \\
+\texttt{01\_clean.png} & A clearly printed form with every field filled in. \\
+\texttt{02\_stale.png} & A past incident date that should be flagged even when it is copied correctly. \\
+\texttt{03\_messy.png} & A crooked, noisy image with unusual or incomplete answers. \\
+\texttt{ground\_truth.json} & The answer key, organized by sample file and then by field. \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The clean form checks whether a straightforward image can be processed
-without a transcription mismatch. The older-incident form distinguishes
-a correct reading from a value that merits review. The messy form
-combines both sources of difficulty. Some of its unusual entries can
-be copied correctly, while visual noise and familiar spellings can
-influence what the model returns.
+The clean form gives the model a straightforward case. The older form
+tests whether the app flags a date even when Claude reads it correctly.
+The messy form tests both reading errors and incomplete answers.
 
 \clearpage
-\section{Intake Field Contract}
-The response contains all field keys listed below. The required column
-describes the validator's rules for a nonblank value. Optional fields
-can contain a null value. Each response field still has the same
-structure with a value, confidence score, and optional note.
+\section{Intake Fields and Rules}
+Claude returns an entry for each field in Table~\ref{tab:field-contract}.
+The required column shows which answers must be filled in. Optional
+answers may be \texttt{null}. Each entry has a value and a confidence
+score and may include a note.
 
 \begin{table}[htbp]
 \centering
@@ -663,6 +574,7 @@ Messy & \texttt{date\_of\_incident} & Date is in the future as of the evaluation
 \end{table}
 
 \chapter{Reproduction and Software Verification}
+\label{app:reproduction}
 \section{Repository Revisions}
 The two live runs used different versions of the prompt on the same
 three images. The benchmark, the answer key, and the revision history
@@ -699,7 +611,7 @@ python -m pytest -q
 \end{lstlisting}
 
 For a live comparison, check out the two prompt revisions in a
-separate evaluation checkout. Run \texttt{benchmark.py --live} with
+separate evaluation checkout. Run \verb|benchmark.py --live| with
 the explicit model override shown in the Method chapter. The API
 credential is supplied through the terminal environment. Record the
 JSON output of each run and preserve the model identifier and
@@ -708,47 +620,35 @@ can change when the same forms are processed on a different day.
 
 \clearpage
 \section{What the Tests Verify}
-The validation tests supply extracted-field payloads directly to the
-validator. They cover cases such as a missing required value, a blank
-optional field, malformed dates, short telephone numbers, unrecognized
-state codes, and a confidence score below the configured threshold.
-They also exercise date relationships and test how an extraction note
-or approximate category match surfaces a warning.
+The validation tests give the rules sample answers and check which ones
+get flagged. They cover missing required answers, optional blanks, bad
+dates, short phone numbers, unknown state codes, and low confidence.
+They also test how the app handles dates that conflict, notes from Claude,
+and case types that only partly match a known category.
 
-The two benchmark tests check scoring and coverage. One modifies a
-fixture response to change only the capitalization of a case type
-and fill a field that should be blank. It checks that both changes are
-reported as exact-match errors. A second test simulates one failed
-document and verifies that the benchmark reports 39 expected fields,
-26 evaluated fields, and one failed document. This prevents a score
-computed from the successful documents from being mistaken for coverage
-of the entire dataset.
+One benchmark test changes the capitalization of a case type and fills
+in a field that should be blank. Both changes must count as mismatches.
+The other test simulates a failed extraction and checks that the report
+shows one failed document and 26 of 39 fields scored.
 
 \section{Interpreting the Benchmark Report}
-The benchmark report includes its execution mode, model ID for a live
-run, and validation date. For a successful document it records an
-exact-match count, any mismatched field values, and the names of
-fields flagged for review. The total evaluated count helps interpret
-the accuracy field when a document fails. For example, if one of
-three forms fails and the remaining 26 fields all match, the rate
-over evaluated fields is 100 percent with 26 of 39 expected fields
-evaluated. This is an example of the scoring behavior covered by
-the automated test.
+The report states whether the run was live or offline, which model
+was used for a live run, and the date of the checks. For each form it
+successfully processed, it lists exact matches, differences, and review
+flags. For example, if one form fails and the remaining 26 answers
+all match, the rate is 100 percent on the fields scored. The report
+also shows that only 26 of the expected 39 fields were scored.
 
-The offline report uses \texttt{fixture\_replay} mode. A fixture can
-contain a high-quality response or a deliberate uncertainty case
-without depending on network access. Its results describe the
-local evaluation and reporting code under controlled input. The
-live mode supplies the outputs used to evaluate the model's
-transcription.
+Offline mode, shown as \texttt{fixture\_replay}, reads the saved
+answers without calling Claude. It checks local scoring and review
+rules. The live run checks how well Claude reads the forms.
 
 \chapter{Field-Level Run Record}
 \section{Extracted Values that Changed}
-Table~\ref{tab:mismatch-record} records the two deviations from the
-answer key in the first run and the values observed in the rerun.
-The email row reports the domain fragment so the difference is
-visible without repeating the full address. All affected values
-came from the messy synthetic form.
+Table~\ref{tab:mismatch-record} shows the two answers from the messy
+form that differed from the answer key in the first run. It gives each
+answer as written and as returned by both prompts. The email row shows
+only the part of the address that changed.
 
 \begin{table}[htbp]
 \centering
@@ -764,13 +664,10 @@ Email domain & \texttt{outlok.com} & \texttt{outlook.com} & \texttt{outlook.com}
 \end{tabular}
 \end{table}
 
-In both runs the case-type field was flagged. The original response
-appeared on the review list despite its different raw value. Its
-saved report does not identify the specific reason. The revised
-response preserved the source wording, which falls outside the
-validator's configured categories. This makes the category rule a
-visible part of the interpretation while leaving the source value
-available for comparison.
+The app flagged the case type both times. The saved report gives no
+reason for the first flag. In the second run, Claude copied
+\texttt{Dog bite} exactly. The app kept the label for the reviewer and
+flagged it because it falls outside the accepted categories.
 
 \clearpage
 \section{Observed Review Flags by Field}
@@ -780,11 +677,9 @@ older-incident form, the original run flagged
 \texttt{date\_of\_incident}. The revised prompt retained that
 flag and added \texttt{referral\_source}.
 
-Both runs flagged the same five fields on the messy image.
-Table~\ref{tab:messy-flags} compares these outputs with the
-reference labels from Appendix~A. By recording the field names, the
-comparison makes it possible to locate the two misses on the
-source form rather than infer them from the total number of flags.
+Both runs flagged the same five fields on the messy form.
+Table~\ref{tab:messy-flags} shows which of the seven fields marked in
+Appendix~A were flagged and which two were missed.
 
 \begin{table}[htbp]
 \centering
@@ -815,7 +710,7 @@ calculation in Table~\ref{tab:reference-flags}.
 \section{Expected Report Outcomes}
 On December 6, 2026, the merged application was run once on each
 of the three sample images using \texttt{run.py} with
-\texttt{--fixture}. The fixture path makes the demonstration
+\verb|--fixture|. The fixture path makes the demonstration
 repeatable without a network connection. The program identifies
 this mode in its output. Table~\ref{tab:offline-demo} records the
 summary shown after validation.
@@ -843,19 +738,14 @@ case type. It reports errors for the phone, state, and incident
 date. The report provides the rule messages and any extraction
 notes associated with these fields.
 
-The fixture supplies both a confidence of 0.72 and an extraction
-note for the initial-only name. The confidence threshold accounts
-for the displayed warning. This is a useful demonstration of how
-uncertainty can reach the reviewer even when the validator's name
-rule only checks whether a value exists. The live runs did not
-raise this warning. Their measured review behavior is recorded
-separately in Chapter~4.
+The saved answer for the initial includes a note and a confidence
+score of 0.72. That score is below 0.85, so the app shows a warning
+even though the name field is filled in. Both live runs left this
+field clear, as shown in Chapter~4.
 
-The email domain remains as written in the stored fixture and
-passes the syntax check. In the live runs the model changed the
-domain, and the changed value also passed. A demonstration of the
-validator can therefore show the same field as clear under two
-different transcriptions. The benchmark's source comparison is
-what exposes the difference.
+The email domain in the saved answer matches the form. In the live
+runs, Claude changed it. Both spellings pass the format check. The
+benchmark catches the difference by comparing each answer with the
+answer key.
 
 \end{document}
